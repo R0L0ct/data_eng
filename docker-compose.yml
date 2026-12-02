@@ -1,0 +1,44 @@
+services:
+  # 1. Base de datos transaccional + Data Warehouse + Metadata Airflow
+  postgres:
+    image: postgres:15
+    container_name: postgres_db
+    environment:
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: adminpassword
+      POSTGRES_DB: ecommerce_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - ./scripts/init_postgres.sql:/docker-entrypoint-initdb.d/init.sql
+
+    # 3. Almacenamiento de Objetos (Compatible con AWS S3)
+  minio:
+    image: pgsty/silo:RELEASE.2026-10-26T00-00-00Z
+    ports:
+      - "9010:9000" # Puerto local 9010 -> API S3 del contenedor (9000)
+      - "9011:9001" # Puerto local 9011 -> Interfaz web del contenedor (9001)
+    environment:
+      MINIO_ROOT_USER: admin
+      MINIO_ROOT_PASSWORD: password123
+    command: server /data --console-address ":9001"
+    volumes:
+      - ./minio_data:/data
+
+  airflow:
+    image: apache/airflow:2.8.1-python3.10
+    container_name: airflow_orchestrator
+    environment:
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://admin:adminpassword@postgres:5432/ecommerce_db
+      AIRFLOW__CORE__LOAD_EXAMPLES: 'false'
+    volumes:
+      - ./dags:/opt/airflow/dags
+      - ./spark_jobs:/opt/airflow/spark_jobs
+      - ./scripts:/opt/airflow/scripts
+    ports:
+      - "8080:8080"
+    command: standalone
+    depends_on:
+      - postgres
+      - minio

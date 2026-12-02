@@ -1,0 +1,4 @@
+psycopg2-binary==2.9.9
+Faker==24.0.0
+boto3==1.34.51
+
